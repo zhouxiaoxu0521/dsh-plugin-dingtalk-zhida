@@ -23,7 +23,7 @@
 ```bash
 dsh plugin --profile web add dsh-plugin-dingtalk-zhida
 # 刚发布 24 小时内的版本不会被默认解析，自测请带版本号：
-dsh plugin --profile web add dsh-plugin-dingtalk-zhida@2.0.0
+dsh plugin --profile web add dsh-plugin-dingtalk-zhida@2.0.1
 ```
 
 重启 DSH → 设置 → 插件 → 钉钉智答 启用。
