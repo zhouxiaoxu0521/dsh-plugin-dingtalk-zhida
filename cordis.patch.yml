@@ -1,0 +1,42 @@
+# Bundle patch layer：把本插件插进 profile 的插件栈。
+# config 是默认值，用户在设置页改的值落在 profile 的 cordis.patch.yml 里（由 configEditor 写入）。
+# enabled 默认 false：避免与已在运行的旧版智答同时 dws event consume，抢占同一组织的事件流。
+- insert:
+    - id: dingtalk-zhida2
+      name: dsh-plugin-dingtalk-zhida
+      config:
+        enabled: true
+        listenDirect: true
+        listenGroupAt: true
+        autoReply: false
+        autoSuggest: true
+        minConfidence: 0.75
+        windowMessages: 8
+        remoteContext: true
+        remoteContextLimit: 10
+        imageRecognition: true
+        imageMax: 2
+        loginMode: loopback
+        loginReset: true
+        groupReplyAt: true
+        multiSend: true
+        multiSendMax: 5
+        multiSendDelayMs: 600
+        dryRun: false
+        workspaceId: ''
+        workspaceRules: []
+        dshCliPath: ''
+        agentProfile: headless
+        agentReadOnly: true
+        agentTimeoutSeconds: 300
+        persona: '语气自然、简洁，像本人在手机上随手回复。回答前先在工作区读相关代码或配置，涉及钉钉文档、听记、表格时用 MCP 工具实际查一遍，查不到就如实说看不到。'
+        replyMarker: ''
+        answerScope: '与本工作区相关的业务问题：代码、接口、配置、需求、缺陷、部署、文档。'
+        skipChat: true
+        classifyProvider: ''
+        classifyModel: ''
+        mutedSenders: ['钉钉电话']
+        autoSendSenders: []
+        blockedWords: []
+        globalThreshold: false
+        replyChannel: headless

@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "DingTalk Smart Reply 2.0",
+    "description": "Receives DingTalk direct messages and group @mentions in real time, drafts replies with a read-only agent that inspects your workspace, and auto-sends or asks you to confirm based on an allowlist and a confidence threshold"
+  }
+}
