@@ -165,7 +165,7 @@ export const Config = Schema.object({
   )
     .default([])
     .description(
-      '关键词路由规则：消息命中关键词时改读指定工作区；未命中时仍用上面绑定的默认工作区。多条规则同时命中时按下面的顺序取第一条，把更具体的规则排前面。',
+      '关键词路由规则：消息命中关键词时改读指定工作区；未命中时仍用上面绑定的默认工作区。多条规则同时命中时按下面的顺序取第一条，把更具体的规则排前面。中文关键词按子串匹配；英文/数字关键词按整词匹配（os 命中「os-contract」「OS系统」，但不命中 localhost、macOS、POS）。',
     ),
 
   dshCliPath: Schema.string()

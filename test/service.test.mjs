@@ -83,16 +83,17 @@ test('senderListHas：都不命中返回 hit=false', () => {
 
 // ------------------------------------------------------------------ 拆条
 
-test('planReplyParts：多行文本在 multiSend=true 时被拆成多段', () => {
+// 回归：Markdown 正文的换行是排版（标题/列表/段落），不是消息分隔符。
+// 早先按换行拆条，曾把一条完整回复碎成「### 本地跑」这种独立消息发出去。
+test('planReplyParts：多行 Markdown 文本保持为一条，不按换行拆', () => {
   assert.deepEqual(planReplyParts({ text: '第一行\n第二行\n第三行', multiSend: true, max: 5 }), [
-    '第一行',
-    '第二行',
-    '第三行',
+    '第一行\n第二行\n第三行',
   ])
 })
 
-test('planReplyParts：段数不超过 max', () => {
-  assert.deepEqual(planReplyParts({ text: '一\n二\n三\n四', multiSend: true, max: 2 }), ['一', '二'])
+test('planReplyParts：模型给的多条不超过 max；纯文本不受 max 影响', () => {
+  assert.deepEqual(planReplyParts({ text: '正文', replies: ['一', '二', '三', '四'], multiSend: true, max: 2 }), ['一', '二'])
+  assert.deepEqual(planReplyParts({ text: '一\n二\n三\n四', multiSend: true, max: 2 }), ['一\n二\n三\n四'])
 })
 
 test('planReplyParts：模型给的 replies 多于一条时优先使用', () => {
@@ -111,8 +112,8 @@ test('planReplyParts：空输入返回空数组', () => {
   assert.deepEqual(planReplyParts({ text: '   ', multiSend: false }), [])
 })
 
-test('planReplyParts：相邻重复段被去掉', () => {
-  assert.deepEqual(planReplyParts({ text: '同一句\n同一句\n换一句', multiSend: true, max: 5 }), [
+test('planReplyParts：模型给的重复条目被去掉', () => {
+  assert.deepEqual(planReplyParts({ text: '正文', replies: ['同一句', '同一句', '换一句'], multiSend: true, max: 5 }), [
     '同一句',
     '换一句',
   ])
@@ -320,6 +321,33 @@ const RULES = [
   { keywords: ['报表'], workspaceId: 'ws-report', note: '' },
   { keywords: ['CTB'], workspaceId: 'ws-ctb', note: '' },
 ]
+
+// 回归：英文关键词必须整词匹配。`os` 按子串匹配会被 localhost / macOS / POS 误伤——
+// 曾导致「贴了 localhost 链接的国内问题」被路由到海外仓，回答里全是 contract-pro。
+test('pickWorkspaceRule：英文关键词整词匹配，不被 localhost / macOS / POS 误伤', () => {
+  const rules = [
+    { keywords: ['海外', 'os'], workspaceId: 'ws-overseas' },
+    { keywords: ['合同'], workspaceId: 'ws-domestic' },
+  ]
+  // 钉钉里最常见的形态：Markdown 链接里带 localhost
+  assert.equal(
+    pickWorkspaceRule(rules, '[链接](http://localhost:8001/contract/template/import) 这个服务日志在哪'),
+    null,
+  )
+  assert.equal(pickWorkspaceRule(rules, '帮我看下 macOS 上的构建'), null)
+  assert.equal(pickWorkspaceRule(rules, 'POS机相关配置'), null)
+  // 真正的海外标识照常命中（含纯 os 一词）
+  assert.equal(pickWorkspaceRule(rules, 'os-contract 这个接口怎么调')?.workspaceId, 'ws-overseas')
+  assert.equal(pickWorkspaceRule(rules, 'OS系统日志在哪')?.workspaceId, 'ws-overseas')
+  assert.equal(pickWorkspaceRule(rules, 'CTC OS 那边怎么部署')?.workspaceId, 'ws-overseas')
+  assert.equal(pickWorkspaceRule(rules, 'os 那边怎么部署')?.workspaceId, 'ws-overseas')
+})
+
+test('pickWorkspaceRule：中文关键词仍是子串匹配', () => {
+  const rules = [{ keywords: ['海外'], workspaceId: 'ws-overseas' }]
+  assert.equal(pickWorkspaceRule(rules, '帮我查一下海外合同')?.workspaceId, 'ws-overseas')
+  assert.equal(pickWorkspaceRule(rules, '海外')?.workspaceId, 'ws-overseas')
+})
 
 test('pickWorkspaceRule：命中单个关键词返回对应规则', () => {
   const rule = pickWorkspaceRule(RULES, '帮我看下报表的口径')

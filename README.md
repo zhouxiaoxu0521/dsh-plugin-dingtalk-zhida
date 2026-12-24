@@ -17,7 +17,6 @@
 - **不回复名单**：名单里的发送人连生成都不做（省 30–180 秒），与「勿扰名单」（只拦自动发送、仍生成）语义不同、并存。
 - **出站护栏**：发送前统一清洗——去代码围栏、抹文件路径/内网 IP/内网 URL、`blockedWords` 替换，命中留痕可审计；公网 URL 原样保留。
 - **Markdown 富文本**：`chat message send --content` 发出 `msgType=markdown`，钉钉渲染标题/列表/加粗；所有出站消息带钉钉原生「通过 AI 发送」角标。
-- **bus 卡死看门狗**、**dws 自动检测/安装/更新**、**loopback 浏览器授权**、**图片消息缩略**、**上下文滑动窗口**（每来源独立，2–20 条可调）等继承自 [dsh-plugin-dingtalk-bridge](https://github.com/gcggcg/dsh-plugin-dingtalk-bridge)。
 
 ## 安装
 
@@ -41,10 +40,6 @@ dsh plugin --profile web add dsh-plugin-dingtalk-zhida@2.0.0
 2. **调阈值**：置信度 40%–100%，默认 75%。
 3. **建自动发送名单**：搜索选人（存 openDingTalkId，改名/同名不误伤），名单内 + 达标才自动发。
 4. 建议先开 `dryRun` 演练一轮。
-
-## 与 dsh-plugin-dingtalk-bridge 的关系
-
-以 [dsh-plugin-dingtalk-bridge](https://github.com/gcggcg/dsh-plugin-dingtalk-bridge) 为底座（授权、监听、收件箱、dws 管理等 UI 与基础设施全部继承），叠加了「读工作区起草」的生成链路：bridge 的建议由进程内模型直接生成（快，看不到工作区），本插件交给绑定工作区的只读 headless agent（准，30–180 秒），并新增分类闸门、三张名单、出站护栏、多工作区路由。
 
 ## 已知限制
 

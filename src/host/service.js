@@ -130,7 +130,28 @@ export function normalizeWorkspaceRules(input) {
 }
 
 /**
- * 挑出本条消息命中的规则：子串包含、不区分大小写，只看这一条消息的正文。
+ * 关键词是否命中消息正文。
+ *
+ * 中文关键词按「子串包含」判断（「海外」出现在哪儿都算命中）。
+ * 纯英文/数字关键词必须按「整词」判断：`os` 这种短标识一旦按子串匹配，
+ * 会被 `localhost`、`macOS`、`POS` 里的 os 命中——钉钉里贴一个
+ * `http://localhost:8001/...` 就把国内问题误判成海外，读过海外仓后回答自然全错。
+ * 整词边界定义：前后不能紧挨字母或数字（`os-contract`、`OS系统`、`os 那边` 命中，
+ * `localhost`、`macOS`、`pos` 不命中）。
+ */
+function keywordHits(haystack, keyword) {
+  const needle = keyword.toLowerCase()
+  if (!/^[\x00-\x7f]+$/.test(needle)) return haystack.includes(needle)
+  const escaped = needle.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  try {
+    return new RegExp(`(?<![a-z0-9])${escaped}(?![a-z0-9])`, 'i').test(haystack)
+  } catch {
+    return haystack.includes(needle)
+  }
+}
+
+/**
+ * 挑出本条消息命中的规则，只看这一条消息的正文。
  * 按配置数组顺序取第一条命中的规则——顺序即优先级，用户把更具体的规则放前面即可。
  * 都不命中返回 null（调用方据此回退默认工作区）。
  */
@@ -141,7 +162,7 @@ export function pickWorkspaceRule(rules, text) {
     for (const raw of Array.isArray(rule.keywords) ? rule.keywords : []) {
       const keyword = String(raw ?? '').trim()
       if (keyword === '') continue
-      if (haystack.includes(keyword.toLowerCase())) return rule
+      if (keywordHits(haystack, keyword)) return rule
     }
   }
   return null
@@ -482,9 +503,11 @@ export function composeReplyBody({ record, text, replyPrefix = '', replyMarker =
 }
 
 /**
- * 把一次回复拆成「要依次发出的多条消息」。
- * - `multiSend` 关闭时永远只发一条（多条用换行连起来）；
- * - 自动回复优先用模型给的 `replies`，人工回复按换行拆分（空行/单换行都算分隔）；
+ * 决定一次回复要发几条消息。
+ * - `multiSend` 关闭时永远只发一条；
+ * - 只有模型明确给出的 `replies` 数组才会拆成多条（它自己判断该分几条）；
+ * - 其余情况（含人工改过的文本）一律一条完整发出：正文里的换行是 Markdown 排版，
+ *   不是消息分隔符，按换行拆会把标题和列表拆成互不相干的碎句；
  * - 最多 `max` 条，空串与相邻重复会被丢掉。
  */
 export function planReplyParts({ text = '', replies = [], multiSend = true, max = 5 }) {
@@ -494,17 +517,12 @@ export function planReplyParts({ text = '', replies = [], multiSend = true, max 
   const fromModel = Array.isArray(replies)
     ? replies.map((item) => String(item ?? '').trim()).filter((item) => item !== '')
     : []
-  // replies 只要有内容就优先用它：一条完整 Markdown 也走这里，
-  // 不能被下面的按行拆分打断（会把小标题和列表拆成互不相干的消息）。
-  const candidates =
-    fromModel.length > 0
-      ? fromModel
-      : raw
-          .split(/\r?\n+/)
-          .map((item) => item.trim())
-          .filter((item) => item !== '')
+  // 拆条只有一种合法来源：模型自己给出的 replies 数组（它明确认为该分几条发）。
+  // 除此之外永远发一条——正文里的换行是 Markdown 的排版（标题、列表、段落），
+  // 不是消息分隔符；按换行拆会把一条完整回复碎成互不相干的几段。
+  const candidates = fromModel.length > 0 ? fromModel : [raw.trim()]
   const parts = []
-  for (const item of candidates.length > 0 ? candidates : [raw.trim()]) {
+  for (const item of candidates) {
     if (item === '') continue
     if (parts.length > 0 && parts[parts.length - 1] === item) continue
     parts.push(item)
